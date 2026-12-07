@@ -298,6 +298,7 @@ export default function VistaDashboard({ usuario, onCerrarSesion, onIrAAdmin }) 
         alCerrar={() => setModalSolicitudesAbierto(false)}
         usuario={usuario}
         unidad={unidadActual}
+        camiones={camiones}
       />
     </div>
   );

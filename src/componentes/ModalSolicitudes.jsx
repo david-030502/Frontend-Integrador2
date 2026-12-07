@@ -17,15 +17,62 @@ const TIPO_RESET = "Restablecimiento de contraseña";
 const TIPO_EXPORTAR = "Exportación de reporte de viajes";
 const TIPO_GPS = "Consulta de pérdidas de señal GPS";
 
-export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad }) {
+const OPCIONES_RANGO = [
+  { valor: "todo", etiqueta: "Todo" },
+  { valor: "1d", etiqueta: "Último día", dias: 1 },
+  { valor: "7d", etiqueta: "Última semana", dias: 7 },
+  { valor: "30d", etiqueta: "Últimos 30 días", dias: 30 },
+  { valor: "1y", etiqueta: "Último año", dias: 365 },
+  { valor: "personalizado", etiqueta: "Personalizado" },
+];
+
+// Devuelve la fecha "desde" en ISO sin zona (naive, UTC) según el rango elegido.
+function calcularDesde(rango) {
+  if (rango === "todo") return null;
+  const opcion = OPCIONES_RANGO.find((o) => o.valor === rango);
+  const desde = new Date(Date.now() - opcion.dias * 86400000);
+  return desde.toISOString().slice(0, 19);
+}
+
+function SelectorDispositivo({ camiones, valor, onChange }) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-slate-700 mb-1">
+        Dispositivo
+      </label>
+      <select
+        value={valor ?? ""}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-slate-800 focus:outline-none transition"
+      >
+        {camiones.map((c) => (
+          <option key={c.id_dispositivo} value={c.id_dispositivo}>
+            {c.placa || c.nombre_chofer || `Dispositivo ${c.id_dispositivo}`}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export default function ModalSolicitudes({
+  abierto,
+  alCerrar,
+  usuario,
+  unidad,
+  camiones = [],
+}) {
   const [tipos, setTipos] = useState([]);
   const [tipoSeleccionado, setTipoSeleccionado] = useState("");
   const [detalle, setDetalle] = useState("");
-  const [acepta, setAcepta] = useState(false);
   const [archivos, setArchivos] = useState([]);
   const [contrasenaActual, setContrasenaActual] = useState("");
   const [contrasenaNueva, setContrasenaNueva] = useState("");
   const [resultadosGps, setResultadosGps] = useState(null);
+  const [dispositivoSeleccionado, setDispositivoSeleccionado] = useState(null);
+  const [rangoSeleccionado, setRangoSeleccionado] = useState("todo");
+  const [fechaDesde, setFechaDesde] = useState("");
+  const [fechaHasta, setFechaHasta] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
@@ -51,6 +98,18 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
   const tipoActual = tipos.find((t) => t.nombre === tipoSeleccionado);
   const email = usuario?.email || "No registrado";
 
+  const idDispositivo =
+    dispositivoSeleccionado ??
+    unidad?.id_dispositivo ??
+    camiones[0]?.id_dispositivo ??
+    null;
+
+  const rangoPersonalizadoInvalido =
+    rangoSeleccionado === "personalizado" &&
+    fechaDesde !== "" &&
+    fechaHasta !== "" &&
+    fechaHasta < fechaDesde;
+
   const esJira = tipoActual?.canal === "jira";
   const esReset = tipoActual?.nombre === TIPO_RESET;
   const esExportar = tipoActual?.nombre === TIPO_EXPORTAR;
@@ -61,11 +120,14 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
   const reiniciar = () => {
     setTipoSeleccionado("");
     setDetalle("");
-    setAcepta(false);
     setArchivos([]);
     setContrasenaActual("");
     setContrasenaNueva("");
     setResultadosGps(null);
+    setDispositivoSeleccionado(null);
+    setRangoSeleccionado("todo");
+    setFechaDesde("");
+    setFechaHasta("");
     setMensaje("");
     setError("");
   };
@@ -97,14 +159,13 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
     setEnviando(true);
     setError("");
     try {
-      const resultado = await crear_solicitud({
-        tipo: tipoSeleccionado,
-        detalle,
-      });
+      const resultado = await crear_solicitud(
+        { tipo: tipoSeleccionado, detalle },
+        archivos
+      );
       setMensaje(`Solicitud enviada. Ticket Jira: ${resultado.clave_jira}`);
       setTipoSeleccionado("");
       setDetalle("");
-      setAcepta(false);
       setArchivos([]);
     } catch (err) {
       setError(err.message || "No se pudo enviar la solicitud");
@@ -133,15 +194,23 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
   };
 
   const handleExportar = async () => {
-    if (!unidad?.id_dispositivo) return;
+    if (!idDispositivo) return;
     setEnviando(true);
     setError("");
     try {
-      const blob = await exportar_csv(unidad.id_dispositivo);
+      let desde = null;
+      let hasta = null;
+      if (rangoSeleccionado === "personalizado") {
+        if (fechaDesde) desde = `${fechaDesde}T00:00:00`;
+        if (fechaHasta) hasta = `${fechaHasta}T23:59:59`;
+      } else {
+        desde = calcularDesde(rangoSeleccionado);
+      }
+      const blob = await exportar_csv(idDispositivo, desde, hasta);
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement("a");
       enlace.href = url;
-      enlace.download = `telemetria_${unidad.id_dispositivo}.csv`;
+      enlace.download = `telemetria_${idDispositivo}.csv`;
       document.body.appendChild(enlace);
       enlace.click();
       enlace.remove();
@@ -155,11 +224,11 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
   };
 
   const handleConsultarGps = async () => {
-    if (!unidad?.id_dispositivo) return;
+    if (!idDispositivo) return;
     setEnviando(true);
     setError("");
     try {
-      const data = await obtener_perdidas_gps(unidad.id_dispositivo);
+      const data = await obtener_perdidas_gps(idDispositivo);
       setResultadosGps(data || []);
     } catch (err) {
       setError(err.message || "No se pudo consultar las pérdidas de señal GPS");
@@ -262,20 +331,6 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
                 {detalle.length} / {MAX_CARACTERES}
               </p>
             </div>
-
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={acepta}
-                onChange={(e) => setAcepta(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
-              />
-              <span className="text-xs text-slate-500 leading-relaxed">
-                Acepto recibir comunicaciones de carácter administrativo y/o
-                relacionadas a los servicios del sistema de monitoreo al correo
-                registrado.
-              </span>
-            </label>
 
             <div>
               <p className="text-sm font-medium text-slate-700 mb-1">
@@ -390,13 +445,62 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
         {/* Flujo: exportar reporte CSV */}
         {esExportar && (
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-slate-600">
-              Se exportará el historial de viaje de la unidad{" "}
-              <span className="font-medium text-slate-800">
-                {unidad?.placa || unidad?.nombre_chofer || "seleccionada"}
-              </span>{" "}
-              a un archivo CSV.
-            </p>
+            <SelectorDispositivo
+              camiones={camiones}
+              valor={idDispositivo}
+              onChange={setDispositivoSeleccionado}
+            />
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Rango de fechas
+              </label>
+              <select
+                value={rangoSeleccionado}
+                onChange={(e) => setRangoSeleccionado(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-slate-800 focus:outline-none transition"
+              >
+                {OPCIONES_RANGO.map((opcion) => (
+                  <option key={opcion.valor} value={opcion.valor}>
+                    {opcion.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {rangoSeleccionado === "personalizado" && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Desde
+                  </label>
+                  <input
+                    type="date"
+                    value={fechaDesde}
+                    onChange={(e) => setFechaDesde(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-slate-800 focus:outline-none transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Hasta
+                  </label>
+                  <input
+                    type="date"
+                    value={fechaHasta}
+                    onChange={(e) => setFechaHasta(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-slate-800 focus:outline-none transition"
+                  />
+                </div>
+              </div>
+            )}
+
+            {rangoPersonalizadoInvalido && (
+              <p className="text-xs text-rose-600">
+                La fecha final no puede ser anterior a la inicial.
+              </p>
+            )}
+
             <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
               <button
                 type="button"
@@ -408,7 +512,13 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
               <button
                 type="button"
                 onClick={handleExportar}
-                disabled={!unidad?.id_dispositivo || enviando}
+                disabled={
+                  !idDispositivo ||
+                  enviando ||
+                  (rangoSeleccionado === "personalizado" &&
+                    (!fechaDesde || !fechaHasta)) ||
+                  rangoPersonalizadoInvalido
+                }
                 className="px-5 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
               >
                 {enviando ? "Exportando..." : "Descargar CSV"}
@@ -420,18 +530,17 @@ export default function ModalSolicitudes({ abierto, alCerrar, usuario, unidad })
         {/* Flujo: pérdidas de GPS */}
         {esGps && (
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-slate-600">
-              Se consultarán las lecturas sin señal GPS de la unidad{" "}
-              <span className="font-medium text-slate-800">
-                {unidad?.placa || unidad?.nombre_chofer || "seleccionada"}
-              </span>
-              .
-            </p>
+            <SelectorDispositivo
+              camiones={camiones}
+              valor={idDispositivo}
+              onChange={setDispositivoSeleccionado}
+            />
+
             <div className="flex justify-end gap-3">
               <button
                 type="button"
                 onClick={handleConsultarGps}
-                disabled={!unidad?.id_dispositivo || enviando}
+                disabled={!idDispositivo || enviando}
                 className="px-5 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
               >
                 {enviando ? "Consultando..." : "Consultar"}

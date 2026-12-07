@@ -271,12 +271,22 @@ export async function listar_tipos_solicitud() {
   return await respuesta.json();
 }
 
-//Crear una solicitud de intervención (crea issue en Jira)
-export async function crear_solicitud(datos) {
+//Crear una solicitud de intervención (crea issue en Jira). Envía multipart con evidencias opcionales.
+export async function crear_solicitud(datos, archivos = []) {
+  const formulario = new FormData();
+  formulario.append("tipo", datos.tipo);
+  formulario.append("detalle", datos.detalle || "");
+  archivos.forEach((archivo) => {
+    formulario.append("archivos", archivo);
+  });
+
+  const token = localStorage.getItem("token");
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
   const respuesta = await fetch(`${URL_BASE}/solicitudes/`, {
     method: "POST",
-    headers: obtenerHeaders(),
-    body: JSON.stringify(datos),
+    headers,
+    body: formulario,
   });
 
   if (!respuesta.ok) {
@@ -318,9 +328,14 @@ export async function cambiar_contrasena(datos) {
 }
 
 //Exportar la telemetría de un dispositivo como CSV (devuelve el blob)
-export async function exportar_csv(id_dispositivo) {
+export async function exportar_csv(id_dispositivo, desde, hasta) {
+  const params = new URLSearchParams();
+  if (desde) params.append("desde", desde);
+  if (hasta) params.append("hasta", hasta);
+  const query = params.toString() ? `?${params.toString()}` : "";
+
   const respuesta = await fetch(
-    `${URL_BASE}/telemetria/dispositivo/${id_dispositivo}/exportar`,
+    `${URL_BASE}/telemetria/dispositivo/${id_dispositivo}/exportar${query}`,
     {
       method: "GET",
       headers: obtenerHeaders(),
