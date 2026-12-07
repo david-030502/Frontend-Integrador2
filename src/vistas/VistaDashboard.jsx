@@ -14,12 +14,14 @@ import {
   Droplets, 
   Wind, 
   LogOut, 
-  AlertTriangle
+  AlertTriangle,
+  ClipboardList
 } from "lucide-react";
 import MapaMonitoreo from "../componentes/mapa";
 import GraficaMicroclima from "../componentes/grafica_clima";
 import TablaAlertas from "../componentes/tabla_alertas";
 import ModalBug from '../componentes/ModalBug';
+import ModalSolicitudes from '../componentes/ModalSolicitudes';
 
 export default function VistaDashboard({ usuario, onCerrarSesion, onIrAAdmin }) {
   const [camiones, setCamiones] = useState([]);
@@ -29,6 +31,7 @@ export default function VistaDashboard({ usuario, onCerrarSesion, onIrAAdmin }) 
   const [alertas, setAlertas] = useState([]);
   const [error, setError] = useState(null);
   const [modalBugAbierto, setModalBugAbierto] = useState(false);
+  const [modalSolicitudesAbierto, setModalSolicitudesAbierto] = useState(false);
 
   // 1. Cargar la flota
   useEffect(() => {
@@ -140,6 +143,16 @@ export default function VistaDashboard({ usuario, onCerrarSesion, onIrAAdmin }) 
                 <span></span>
                 <span>Reportar Bug</span>
               </button>
+
+            {/* Botón Nueva Solicitud */}
+            <button
+              type="button"
+              onClick={() => setModalSolicitudesAbierto(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              <ClipboardList className="w-4 h-4 text-slate-500" />
+              <span>Solicitudes</span>
+            </button>
             {onIrAAdmin && (
               <button
                 onClick={onIrAAdmin}
@@ -279,6 +292,12 @@ export default function VistaDashboard({ usuario, onCerrarSesion, onIrAAdmin }) 
         abierto={modalBugAbierto}
         alCerrar={() => setModalBugAbierto(false)}
         emailUsuario={usuario?.email}
+      />
+      <ModalSolicitudes
+        abierto={modalSolicitudesAbierto}
+        alCerrar={() => setModalSolicitudesAbierto(false)}
+        usuario={usuario}
+        unidad={unidadActual}
       />
     </div>
   );

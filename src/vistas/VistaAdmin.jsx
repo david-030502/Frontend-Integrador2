@@ -13,7 +13,8 @@ import {
   AlertCircle,
   Check,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ClipboardList
 } from "lucide-react";
 import { 
   listar_usuarios, 
@@ -25,7 +26,8 @@ import {
   actualizar_dispositivo,
   eliminar_dispositivo,
   listar_historial_alertas,
-  atender_alerta
+  atender_alerta,
+  listar_solicitudes
 } from "../api/api";
 
 export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) {
@@ -65,6 +67,8 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
   const [alertas, setAlertas] = useState([]);
   const [cargandoAlertas, setCargandoAlertas] = useState(false);
   const [atendiendoId, setAtendiendoId] = useState(null);
+  const [solicitudes, setSolicitudes] = useState([]);
+  const [cargandoSolicitudes, setCargandoSolicitudes] = useState(false);
 
   // Notificaciones y errores
   const [mensajeExito, setMensajeExito] = useState("");
@@ -137,14 +141,28 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
     }
   }, []);
 
+  const cargarSolicitudes = useCallback(async () => {
+    setCargandoSolicitudes(true);
+    setErrorGlobal("");
+    try {
+      const data = await listar_solicitudes();
+      setSolicitudes(data || []);
+    } catch (err) {
+      setErrorGlobal(err.message || "Error al obtener las solicitudes.");
+    } finally {
+      setCargandoSolicitudes(false);
+    }
+  }, []);
+
   useEffect(() => {
     async function cargarDatosIniciales() {
       cargarUsuarios();
       cargarDispositivos();
       cargarAlertas();
+      cargarSolicitudes();
     }
     cargarDatosIniciales();
-  }, [cargarUsuarios, cargarDispositivos, cargarAlertas]);
+  }, [cargarUsuarios, cargarDispositivos, cargarAlertas, cargarSolicitudes]);
 
   // Registrar Usuario
   const handleSubmitUsuario = async (e) => {
@@ -193,7 +211,7 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
         email: emailEditar,
         rol: rolEditar,
       };
-      if (contrasenaEditar.trim() != ""){
+      if (contrasenaEditar.trim() !== ""){
         datos.contrasena = contrasenaEditar;
       }
       await actualizar_usuario(usuarioEditando.id_usuario, datos);
@@ -387,7 +405,7 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
       <main className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
         
         {/* Pestañas de sección */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           {/* Pestaña Usuarios */}
           <button
             type="button"
@@ -449,6 +467,25 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
             </div>
             <p className="text-xs text-slate-500">
               Auditoría y trazabilidad de alertas operativas
+            </p>
+          </button>
+
+          {/* Pestaña Solicitudes */}
+          <button
+            type="button"
+            onClick={() => setSeccionActiva("solicitudes")}
+            className={`p-4 rounded border text-left transition-colors ${
+              seccionActiva === "solicitudes"
+                ? "bg-white border-slate-400 ring-1 ring-slate-400"
+                : "bg-white border-slate-200 hover:border-slate-300"
+            }`}
+          >
+            <div className="flex items-center gap-2 text-slate-700 mb-1">
+              <ClipboardList className="w-4 h-4 text-slate-500" />
+              <h2 className="font-semibold text-sm text-slate-900">Solicitudes</h2>
+            </div>
+            <p className="text-xs text-slate-500">
+              Solicitudes recibidas de los operadores
             </p>
           </button>
         </section>
@@ -785,6 +822,94 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
                 </div>
               </div>
             )}
+          </section>
+        )}
+
+        {/* 4. SECCIÓN DE SOLICITUDES */}
+        {seccionActiva === "solicitudes" && (
+          <section className="bg-white border border-slate-200 rounded overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4 bg-slate-50/50">
+              <div>
+                <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  Solicitudes Recibidas
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Trámites solicitados por el personal de operaciones
+                </p>
+              </div>
+
+              <span className="text-xs px-2.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium border border-slate-200">
+                Total: {solicitudes.length}{" "}
+                {solicitudes.length === 1 ? "solicitud" : "solicitudes"}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider text-[11px] font-semibold border-b border-slate-200">
+                  <tr>
+                    <th className="py-2.5 px-4">ID</th>
+                    <th className="py-2.5 px-4">Tipo de Solicitud</th>
+                    <th className="py-2.5 px-4">Solicitante</th>
+                    <th className="py-2.5 px-4">Fecha y Hora</th>
+                    <th className="py-2.5 px-4">Estado</th>
+                    <th className="py-2.5 px-4">Clave Jira</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 bg-white">
+                  {cargandoSolicitudes && solicitudes.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="text-center py-8 text-slate-400">
+                        Cargando solicitudes...
+                      </td>
+                    </tr>
+                  ) : solicitudes.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="text-center py-8 text-slate-400">
+                        Aún no se han registrado solicitudes.
+                      </td>
+                    </tr>
+                  ) : (
+                    solicitudes.map((s) => {
+                      const solicitante = usuarios.find(
+                        (u) => u.id_usuario === s.id_usuario
+                      );
+                      return (
+                        <tr
+                          key={s.id_solicitud}
+                          className="hover:bg-slate-50 transition-colors"
+                        >
+                          <td className="py-2.5 px-4 font-mono text-slate-400">
+                            #{s.id_solicitud}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-800">{s.tipo}</td>
+                          <td className="py-2.5 px-4 text-slate-600">
+                            {solicitante?.nombre || `#${s.id_usuario}`}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
+                            {formatearFecha(s.fecha_creacion)}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium border ${
+                                s.estado === "pendiente"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              }`}
+                            >
+                              {s.estado}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 font-mono text-xs text-slate-500">
+                            {s.clave_jira || "—"}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </section>
         )}
 

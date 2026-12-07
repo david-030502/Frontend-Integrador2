@@ -256,3 +256,97 @@ export async function reportar_error(datos) {
 
   return await respuesta.json();
 }
+
+//Tipos de solicitud disponibles
+export async function listar_tipos_solicitud() {
+  const respuesta = await fetch(`${URL_BASE}/solicitudes/tipos`, {
+    method: "GET",
+    headers: obtenerHeaders(),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error("Error al obtener los tipos de solicitud");
+  }
+
+  return await respuesta.json();
+}
+
+//Crear una solicitud de intervención (crea issue en Jira)
+export async function crear_solicitud(datos) {
+  const respuesta = await fetch(`${URL_BASE}/solicitudes/`, {
+    method: "POST",
+    headers: obtenerHeaders(),
+    body: JSON.stringify(datos),
+  });
+
+  if (!respuesta.ok) {
+    const error = await respuesta.json().catch(() => ({}));
+    throw new Error(error.detail || "Error al enviar la solicitud");
+  }
+
+  return await respuesta.json();
+}
+
+//Listar solicitudes registradas (solo admin)
+export async function listar_solicitudes() {
+  const respuesta = await fetch(`${URL_BASE}/solicitudes/`, {
+    method: "GET",
+    headers: obtenerHeaders(),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error("Error al obtener las solicitudes");
+  }
+
+  return await respuesta.json();
+}
+
+//Cambiar la contraseña del usuario autenticado
+export async function cambiar_contrasena(datos) {
+  const respuesta = await fetch(`${URL_BASE}/usuarios/cambiar-contrasena`, {
+    method: "POST",
+    headers: obtenerHeaders(),
+    body: JSON.stringify(datos),
+  });
+
+  if (!respuesta.ok) {
+    const error = await respuesta.json().catch(() => ({}));
+    throw new Error(error.detail || "No se pudo cambiar la contraseña");
+  }
+
+  return await respuesta.json();
+}
+
+//Exportar la telemetría de un dispositivo como CSV (devuelve el blob)
+export async function exportar_csv(id_dispositivo) {
+  const respuesta = await fetch(
+    `${URL_BASE}/telemetria/dispositivo/${id_dispositivo}/exportar`,
+    {
+      method: "GET",
+      headers: obtenerHeaders(),
+    }
+  );
+
+  if (!respuesta.ok) {
+    throw new Error("Error al exportar el reporte");
+  }
+
+  return await respuesta.blob();
+}
+
+//Consultar las lecturas de un dispositivo sin señal GPS
+export async function obtener_perdidas_gps(id_dispositivo) {
+  const respuesta = await fetch(
+    `${URL_BASE}/telemetria/dispositivo/${id_dispositivo}/perdidas-gps`,
+    {
+      method: "GET",
+      headers: obtenerHeaders(),
+    }
+  );
+
+  if (!respuesta.ok) {
+    throw new Error("Error al consultar las pérdidas de señal GPS");
+  }
+
+  return await respuesta.json();
+}
