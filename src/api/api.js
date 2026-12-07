@@ -240,3 +240,19 @@ export async function eliminar_usuario(id_usuario) {
   return true;
   
 }
+
+//Reportar error del sistema
+export async function reportar_error(datos) {
+  const respuesta = await fetch(`${URL_BASE}/reportes/`, {
+    method: "POST",
+    headers: obtenerHeaders(),
+    body: JSON.stringify(datos),
+  });
+
+  if (!respuesta.ok) {
+    const error = await respuesta.json().catch(() => ({}));
+    throw new Error(error.detail || "Error al enviar el reporte");
+  }
+
+  return await respuesta.json();
+}

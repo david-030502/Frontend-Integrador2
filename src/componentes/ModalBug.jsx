@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { reportar_error } from '../api/api';
 
-export default function ModalBug({ abierto, alCerrar }) {
+export default function ModalBug({ abierto, alCerrar, emailUsuario }) {
   const [enviando, setEnviando] = useState(false);
   const [estadoEnvio, setEstadoEnvio] = useState(null); // 'exito' | 'error' | null
 
@@ -17,41 +18,14 @@ export default function ModalBug({ abierto, alCerrar }) {
     const email = datos.get("email");
     const descripcion = datos.get("descripcion");
 
-    const contenidoMensaje = `
-Reportado por: ${email}
-
-Descripción del problema:
-${descripcion}
-    `.trim();
-
     try {
-      const respuesta = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          access_key: import.meta.env.VITE_WEB3FORMS_KEY,
-          subject: `[BUG] ${titulo}`,
-          from_name: "Sistema de Monitoreo IoT",
-          email: email,
-          message: contenidoMensaje,
-        }),
-      });
-
-      const data = await respuesta.json();
-
-      if (data.success) {
-        setEstadoEnvio('exito');
-        form.reset();
-        setTimeout(() => {
-          setEstadoEnvio(null);
-          alCerrar();
-        }, 1800);
-      } else {
-        setEstadoEnvio('error');
-      }
+      await reportar_error({ titulo, descripcion, email });
+      setEstadoEnvio('exito');
+      form.reset();
+      setTimeout(() => {
+        setEstadoEnvio(null);
+        alCerrar();
+      }, 1800);
     } catch {
       setEstadoEnvio('error');
     } finally {
@@ -100,7 +74,7 @@ ${descripcion}
         )}
         {estadoEnvio === 'error' && (
           <div className="p-3 mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-2">
-            <span>✕</span> Ocurrió un error al enviar. Revisa la clave o conexión.
+            <span>✕</span> Ocurrió un error al enviar el reporte. Intente nuevamente.
           </div>
         )}
 
@@ -127,6 +101,7 @@ ${descripcion}
               type="email"
               name="email"
               required
+              defaultValue={emailUsuario}
               placeholder="carlos.m@losandes.com"
               className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-slate-800 focus:outline-none transition"
             />

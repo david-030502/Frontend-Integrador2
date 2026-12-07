@@ -278,6 +278,7 @@ export default function VistaDashboard({ usuario, onCerrarSesion, onIrAAdmin }) 
       <ModalBug
         abierto={modalBugAbierto}
         alCerrar={() => setModalBugAbierto(false)}
+        emailUsuario={usuario?.email}
       />
     </div>
   );

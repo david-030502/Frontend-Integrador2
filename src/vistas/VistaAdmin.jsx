@@ -1,5 +1,5 @@
 // src/vistas/VistaAdmin.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   LogOut,
   Truck,
@@ -29,6 +29,8 @@ import {
 } from "../api/api";
 
 export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) {
+  const ELEMENTOS_POR_PAGINA_ALERTAS = 15;
+
   // Pestañas disponibles: 'usuarios' | 'dispositivos' | 'alertas'
   const [seccionActiva, setSeccionActiva] = useState("usuarios");
 
@@ -71,7 +73,11 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
 
   //Paginacion
   const [paginaAlertas, setPaginaAlertas] = useState(1);
-  const elementosPorPaginaAlertas = 15;
+  const paginaAlertasRef = useRef(paginaAlertas);
+
+  useEffect(() => {
+    paginaAlertasRef.current = paginaAlertas;
+  }, [paginaAlertas]);
 
   const listaAlertas = Array.isArray(alertas)
     ? alertas
@@ -83,11 +89,11 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
   const indiceInicioAlertas =
     totalAlertas === 0
       ? 0
-      : (paginaAlertas - 1) * elementosPorPaginaAlertas;
+      : (paginaAlertas - 1) * ELEMENTOS_POR_PAGINA_ALERTAS;
 
   const alertasVisibles = listaAlertas;
   // Carga de datos
-  const cargarUsuarios = async () => {
+  const cargarUsuarios = useCallback(async () => {
     setCargandoUsuarios(true);
     setErrorGlobal("");
     try {
@@ -98,9 +104,9 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
     } finally {
       setCargandoUsuarios(false);
     }
-  };
+  }, []);
 
-  const cargarDispositivos = async () => {
+  const cargarDispositivos = useCallback(async () => {
     setCargandoDispositivos(true);
     setErrorGlobal("");
     try {
@@ -111,16 +117,16 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
     } finally {
       setCargandoDispositivos(false);
     }
-  };
+  }, []);
 
-  const cargarAlertas = async (pagina = paginaAlertas) => {
+  const cargarAlertas = useCallback(async (pagina = paginaAlertasRef.current) => {
     setCargandoAlertas(true);
     setErrorGlobal("");
 
     try {
       const data = await listar_historial_alertas(
         pagina,
-        elementosPorPaginaAlertas
+        ELEMENTOS_POR_PAGINA_ALERTAS
       );
 
       setAlertas(data || {});
@@ -129,7 +135,7 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
     } finally {
       setCargandoAlertas(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     async function cargarDatosIniciales() {
@@ -138,7 +144,7 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
       cargarAlertas();
     }
     cargarDatosIniciales();
-  }, []);
+  }, [cargarUsuarios, cargarDispositivos, cargarAlertas]);
 
   // Registrar Usuario
   const handleSubmitUsuario = async (e) => {
@@ -743,7 +749,7 @@ export default function VistaAdmin({ usuario, onCerrarSesion, onIrADashboard }) 
             {totalPaginasAlertas > 1 && (
               <div className="flex items-center justify-between p-3.5 border-t border-slate-200 bg-slate-50/50 text-xs text-slate-500">
                 <span>
-                  Mostrando {indiceInicioAlertas + 1} - {Math.min(indiceInicioAlertas + elementosPorPaginaAlertas, totalAlertas)} de {totalAlertas}
+                  Mostrando {indiceInicioAlertas + 1} - {Math.min(indiceInicioAlertas + ELEMENTOS_POR_PAGINA_ALERTAS, totalAlertas)} de {totalAlertas}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
