@@ -16,10 +16,12 @@ export default function ModalBug({ abierto, alCerrar, emailUsuario }) {
     const datos = new FormData(form);
     const titulo = datos.get("titulo");
     const email = datos.get("email");
+    const categoria = datos.get("categoria");
+    const impacto = datos.get("impacto");
     const descripcion = datos.get("descripcion");
 
     try {
-      await reportar_error({ titulo, descripcion, email });
+      await reportar_error({ titulo, descripcion, email, categoria, impacto });
       setEstadoEnvio('exito');
       form.reset();
       setTimeout(() => {
@@ -105,6 +107,45 @@ export default function ModalBug({ abierto, alCerrar, emailUsuario }) {
               placeholder="carlos.m@losandes.com"
               className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-slate-800 focus:outline-none transition"
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Categoría
+            </label>
+            <select
+              name="categoria"
+              required
+              defaultValue=""
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-slate-800 focus:outline-none transition"
+            >
+              <option value="" disabled>Seleccione una categoría</option>
+              <option value="telemetria">Telemetría (sensores)</option>
+              <option value="gps">Ubicación / GPS</option>
+              <option value="alertas">Alertas</option>
+              <option value="interfaz">Interfaz de usuario</option>
+              <option value="conectividad">Conectividad (LTE / módem)</option>
+              <option value="accesos">Accesos / autenticación</option>
+              <option value="reportes">Reportes / exportación</option>
+              <option value="otro">Otro</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Impacto en la operación
+            </label>
+            <select
+              name="impacto"
+              required
+              defaultValue=""
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-slate-800 focus:outline-none transition"
+            >
+              <option value="" disabled>Seleccione el impacto</option>
+              <option value="alto">Alto</option>
+              <option value="medio">Medio</option>
+              <option value="bajo">Bajo</option>
+            </select>
           </div>
 
           <div>
